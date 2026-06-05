@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>年末調整概算（給与+控除+扶養）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4">
+<div class="max-w-4xl mx-auto">
+  <h1 class="text-2xl font-bold text-gray-800 mb-1">年末調整概算（給与+控除+扶養）</h1>
+  <p class="text-sm text-gray-500 mb-4">給与所得控除（令和6年式）・基礎控除・扶養控除・所得税累進・住民税概算</p>
+
+  <div class="bg-white rounded-xl shadow p-4 mb-4">
+    <h2 class="text-lg font-bold text-gray-800 mb-3">入力（金額は万円）</h2>
+    <div class="grid gap-3 md:grid-cols-2">
+      <label class="block text-sm">給与収入 (万円/年)
+        <input type="number" id="salary" value="500" min="0" step="10" class="mt-1 w-full border border-gray-300 rounded px-3 py-2">
+      </label>
+      <label class="block text-sm">社会保険料控除 (万円)
+        <input type="number" id="social" value="75" min="0" step="1" class="mt-1 w-full border border-gray-300 rounded px-3 py-2">
+      </label>
+      <label class="block text-sm">生命保険料控除 (万円・上限12)
+        <input type="number" id="life" value="4" min="0" max="12" step="0.5" class="mt-1 w-full border border-gray-300 rounded px-3 py-2">
+      </label>
+      <fieldset class="border border-gray-200 rounded p-3">
+        <legend class="text-sm font-medium px-1">扶養人数</legend>
+        <label class="block text-xs">一般扶養（16歳以上）
+          <input type="number" id="dep-general" value="0" min="0" step="1" class="mt-1 w-full border border-gray-300 rounded px-2 py-1">
+        </label>
+        <label class="block text-xs mt-2">特定扶養（19-22歳）
+          <input type="number" id="dep-special" value="0" min="0" step="1" class="mt-1 w-full border border-gray-300 rounded px-2 py-1">
+        </label>
+        <label class="block text-xs mt-2">老人扶養（70歳以上・同居以外）
+          <input type="number" id="dep-elder" value="0" min="0" step="1" class="mt-1 w-full border border-gray-300 rounded px-2 py-1">
+        </label>
+      </fieldset>
+      <fieldset class="border border-gray-200 rounded p-3">
+        <legend class="text-sm font-medium px-1">配偶者控除</legend>
+        <label class="block text-xs">
+          <input type="checkbox" id="spouse-flag" class="cursor-pointer"> 配偶者あり
+        </label>
+        <label class="block text-xs mt-2">配偶者収入 (万円/年)
+          <input type="number" id="spouse-income" value="0" min="0" step="10" class="mt-1 w-full border border-gray-300 rounded px-2 py-1">
+        </label>
+      </fieldset>
+    </div>
+    <button id="btn-calc" class="mt-4 cursor-pointer w-full px-4 py-3 bg-blue-600 text-white rounded font-medium hover:bg-blue-700" aria-label="計算実行">計算する</button>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="bg-white rounded-xl shadow p-4 mb-4">
+      <h3 class="font-bold text-gray-800 mb-2">控除内訳</h3>
+      <dl class="text-sm space-y-1" id="deduction-list"></dl>
+      <hr class="my-2">
+      <dl class="text-sm space-y-1">
+        <div class="flex justify-between"><dt>給与収入</dt><dd id="r-salary" class="font-mono"></dd></div>
+        <div class="flex justify-between"><dt>給与所得控除</dt><dd id="r-salary-ded" class="font-mono"></dd></div>
+        <div class="flex justify-between"><dt>給与所得金額</dt><dd id="r-salary-income" class="font-mono"></dd></div>
+        <div class="flex justify-between"><dt>所得控除合計</dt><dd id="r-total-ded" class="font-mono"></dd></div>
+        <div class="flex justify-between font-bold"><dt>課税所得</dt><dd id="r-taxable" class="font-mono"></dd></div>
+      </dl>
+    </div>
+
+    <div class="grid gap-3 md:grid-cols-2 mb-4">
+      <div class="bg-white rounded-xl shadow p-4 border-l-4 border-red-400">
+        <h3 class="font-bold text-red-600 mb-2">所得税</h3>
+        <dl class="text-sm space-y-1">
+          <div class="flex justify-between"><dt>税率帯</dt><dd id="r-bracket" class="font-mono"></dd></div>
+          <div class="flex justify-between"><dt>所得税額</dt><dd id="r-income-tax" class="font-mono"></dd></div>
+          <div class="flex justify-between text-xs text-gray-500"><dt>復興特別所得税 (2.1%)</dt><dd id="r-reconstruction" class="font-mono"></dd></div>
+          <div class="flex justify-between font-bold"><dt>合計</dt><dd id="r-income-tax-total" class="font-mono"></dd></div>
+        </dl>
+      </div>
+      <div class="bg-white rounded-xl shadow p-4 border-l-4 border-blue-400">
+        <h3 class="font-bold text-blue-600 mb-2">住民税概算</h3>
+        <dl class="text-sm space-y-1">
+          <div class="flex justify-between"><dt>所得割 (10%)</dt><dd id="r-resident-rate" class="font-mono"></dd></div>
+          <div class="flex justify-between"><dt>均等割</dt><dd id="r-resident-flat" class="font-mono"></dd></div>
+          <div class="flex justify-between font-bold"><dt>合計</dt><dd id="r-resident-total" class="font-mono"></dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow p-4 mb-4">
+      <h3 class="font-bold text-gray-800 mb-2">税負担合計</h3>
+      <p class="text-2xl font-bold text-gray-900" id="r-grand-total"></p>
+      <p class="text-sm text-gray-500 mt-1" id="r-take-home"></p>
+    </div>
+  </div>
+
+  <div class="bg-yellow-50 border border-yellow-300 rounded-xl p-4 mb-4">
+    <p class="text-sm text-yellow-900"><strong>注記:</strong> 本ツールは概算試算のみであり、<strong>税務助言ではありません</strong>。実際の年末調整・確定申告では、申告書原文・国税庁公式情報の確認、または税理士への相談が必須です。住民税の均等割・所得割率は自治体により若干異なります。</p>
+  </div>
+
+  <p class="text-xs text-gray-400 text-center">ローカル処理のみ・外部送信なし</p>
+</div>
+
+<script>
+const STORAGE_KEY = 'app-factory-year-end-tax-jp-v1';
+
+// 給与所得控除（令和6年式・所得税法 第28条）
+function salaryDeduction(salaryYen){
+  const s = salaryYen;
+  if (s <= 1625000) return 550000;
+  if (s <= 1800000) return s * 0.4 - 100000;
+  if (s <= 3600000) return s * 0.3 + 80000;
+  if (s <= 6600000) return s * 0.2 + 440000;
+  if (s <= 8500000) return s * 0.1 + 1100000;
+  return 1950000;
+}
+
+// 所得税累進
+function incomeTax(taxable){
+  const t = taxable;
+  if (t <= 1949000) return t * 0.05;
+  if (t <= 3299000) return t * 0.10 - 97500;
+  if (t <= 6949000) return t * 0.20 - 427500;
+  if (t <= 8999000) return t * 0.23 - 636000;
+  if (t <= 17999000) return t * 0.33 - 1536000;
+  if (t <= 39999000) return t * 0.40 - 2796000;
+  return t * 0.45 - 4796000;
+}
+
+function bracketLabel(taxable){
+  const t = taxable;
+  if (t <= 1949000) return '5%';
+  if (t <= 3299000) return '10%';
+  if (t <= 6949000) return '20%';
+  if (t <= 8999000) return '23%';
+  if (t <= 17999000) return '33%';
+  if (t <= 39999000) return '40%';
+  return '45%';
+}
+
+// 配偶者控除（簡易）：本人所得 900万以下前提
+function spouseDeduction(spouseIncomeYen){
+  if (spouseIncomeYen <= 1030000) return 380000; // 配偶者控除
+  if (spouseIncomeYen <= 1500000) return 380000; // 配偶者特別控除（簡略・本人所得900万円以下想定）
+  if (spouseIncomeYen <= 1550000) return 360000;
+  if (spouseIncomeYen <= 1600000) return 310000;
+  if (spouseIncomeYen <= 1667000) return 260000;
+  if (spouseIncomeYen <= 1751999) return 210000;
+  if (spouseIncomeYen <= 1831999) return 160000;
+  if (spouseIncomeYen <= 1903999) return 110000;
+  if (spouseIncomeYen <= 1971999) return 60000;
+  if (spouseIncomeYen <= 2015999) return 30000;
+  return 0;
+}
+
+function fmtYen(yen){
+  return Math.round(yen).toLocaleString() + ' 円';
+}
+
+function calc(){
+  const salary = parseFloat(document.getElementById('salary').value) * 10000;
+  const social = parseFloat(document.getElementById('social').value) * 10000;
+  const life = Math.min(parseFloat(document.getElementById('life').value), 12) * 10000;
+  const depG = parseInt(document.getElementById('dep-general').value, 10) || 0;
+  const depS = parseInt(document.getElementById('dep-special').value, 10) || 0;
+  const depE = parseInt(document.getElementById('dep-elder').value, 10) || 0;
+  const spouseFlag = document.getElementById('spouse-flag').checked;
+  const spouseInc = parseFloat(document.getElementById('spouse-income').value) * 10000;
+
+  // 給与所得
+  const salDed = salaryDeduction(salary);
+  const salaryIncome = Math.max(0, salary - salDed);
+
+  // 各控除
+  const basicDed = 480000;
+  const depDed = depG * 380000 + depS * 630000 + depE * 480000;
+  const spouseDed = spouseFlag ? spouseDeduction(spouseInc) : 0;
+
+  const totalDed = social + life + basicDed + depDed + spouseDed;
+  const taxable = Math.max(0, Math.floor((salaryIncome - totalDed) / 1000) * 1000);
+
+  // 所得税
+  const incTax = Math.floor(incomeTax(taxable));
+  const recon = Math.floor(incTax * 0.021);
+  const incTaxTotal = incTax + recon;
+
+  // 住民税（簡易：住民税基礎控除43万・所得控除はほぼ同じ前提で簡略化）
+  const residentBasicDed = 430000;
+  const residentDepDed = depG * 330000 + depS * 450000 + depE * 380000;
+  const residentSpouseDed = spouseFlag && spouseInc <= 1030000 ? 330000 : (spouseFlag ? 330000 : 0);
+  const residentTaxable = Math.max(0, salaryIncome - social - life - residentBasicDed - residentDepDed - residentSpouseDed);
+  const residentRate = Math.floor(residentTaxable * 0.10);
+  const residentFlat = 5000;
+  const residentTotal = residentRate + residentFlat;
+
+  const grand = incTaxTotal + residentTotal;
+  const takeHome = salary - grand - social;
+
+  // Render
+  const dl = document.getElementById('deduction-list');
+  dl.innerHTML = `
+    <div class="flex justify-between"><dt>基礎控除</dt><dd class="font-mono">${fmtYen(basicDed)}</dd></div>
+    <div class="flex justify-between"><dt>社会保険料控除</dt><dd class="font-mono">${fmtYen(social)}</dd></div>
+    <div class="flex justify-between"><dt>生命保険料控除</dt><dd class="font-mono">${fmtYen(life)}</dd></div>
+    <div class="flex justify-between"><dt>扶養控除 (一般${depG}人 特定${depS}人 老人${depE}人)</dt><dd class="font-mono">${fmtYen(depDed)}</dd></div>
+    <div class="flex justify-between"><dt>配偶者控除</dt><dd class="font-mono">${fmtYen(spouseDed)}</dd></div>
+  `;
+  document.getElementById('r-salary').textContent = fmtYen(salary);
+  document.getElementById('r-salary-ded').textContent = fmtYen(salDed);
+  document.getElementById('r-salary-income').textContent = fmtYen(salaryIncome);
+  document.getElementById('r-total-ded').textContent = fmtYen(totalDed);
+  document.getElementById('r-taxable').textContent = fmtYen(taxable);
+
+  document.getElementById('r-bracket').textContent = bracketLabel(taxable);
+  document.getElementById('r-income-tax').textContent = fmtYen(incTax);
+  document.getElementById('r-reconstruction').textContent = fmtYen(recon);
+  document.getElementById('r-income-tax-total').textContent = fmtYen(incTaxTotal);
+
+  document.getElementById('r-resident-rate').textContent = fmtYen(residentRate);
+  document.getElementById('r-resident-flat').textContent = fmtYen(residentFlat);
+  document.getElementById('r-resident-total').textContent = fmtYen(residentTotal);
+
+  document.getElementById('r-grand-total').textContent = fmtYen(grand);
+  document.getElementById('r-take-home').textContent = `手取り概算（社会保険料控除後）: ${fmtYen(takeHome)}`;
+
+  document.getElementById('result').classList.remove('hidden');
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    salary: document.getElementById('salary').value,
+    social: document.getElementById('social').value,
+    life: document.getElementById('life').value,
+    depG, depS, depE,
+    spouseFlag, spouseIncome: document.getElementById('spouse-income').value
+  }));
+}
+
+document.getElementById('btn-calc').addEventListener('click', calc);
+
+try {
+  const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  if (s){
+    if (s.salary) document.getElementById('salary').value = s.salary;
+    if (s.social) document.getElementById('social').value = s.social;
+    if (s.life) document.getElementById('life').value = s.life;
+    if (s.depG != null) document.getElementById('dep-general').value = s.depG;
+    if (s.depS != null) document.getElementById('dep-special').value = s.depS;
+    if (s.depE != null) document.getElementById('dep-elder').value = s.depE;
+    if (s.spouseFlag) document.getElementById('spouse-flag').checked = true;
+    if (s.spouseIncome) document.getElementById('spouse-income').value = s.spouseIncome;
+  }
+} catch(e){}
+calc();
+</script>
+</body>
+</html>
